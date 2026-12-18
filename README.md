@@ -23,6 +23,7 @@ To publish changes, commit and `git push`; GitHub Pages updates within a minute 
 - One tick is 10 game seconds. At normal speed a day lasts about 3 minutes, and about 12 seconds at the fastest speed.
 - Workers arrive 7:30–9am, half go to a café for lunch, and they leave 5–7pm on weekdays. Residents commute and shop on weekends. Hotel guests check in in the evening and leave the next morning. Shops, cafés, cinemas and the Sky Garden draw visitors based on population.
 - People route across stairs, regular elevators (up to 30 floors) and express elevators (Ground, every 10th floor and their ends), transferring as needed.
+- Every room that earns money has High, Medium and Low prices (1.3×, 1× and 0.7× the base). New rooms use your default price for that room type, which starts at High. Change it in the bar above the tools while building, or per room by tapping it. Higher prices bring in fewer tenants and customers and lower the rating; lower prices do the opposite. A sold condo's price is locked until it's resold.
 - Every trip's waiting time feeds the room's rating. Offices and condos that stay unhappy three days in a row move out.
 
 | Star | Needs |
