@@ -13,10 +13,18 @@ const OUT = 0, IN = 1, WALK = 2, WAIT = 3, RIDE = 4, STAIRS = 5;
 
 const TYPES = {
   lobby:   { name: 'Lobby', icon: '🛎️', perCell: 3000, star: 1, col: '#e3d8bf', desc: 'Ground floor entrance. Drag to size it.' },
-  office:  { name: 'Office', icon: '💼', w: 6, cost: 40000, star: 1, cap: 6, rent: 8000, col: '#8aa6c1', desc: '6 workers. Pays rent every Monday.' },
-  condo:   { name: 'Condo', icon: '🏠', w: 8, cost: 80000, star: 1, cap: 3, sale: 140000, col: '#cfa77d', desc: '3 residents. Sells once when someone moves in.' },
+  startup: { cat: 'office', name: 'Startup', icon: '💡', w: 4, cost: 25000, star: 1, cap: 4, rent: 5000, col: '#9fbfae', desc: '4 workers. Cheap, easy to fill. Pays rent every Monday.' },
+  office:  { cat: 'office', name: 'Office', icon: '💼', w: 6, cost: 40000, star: 1, cap: 6, rent: 8000, col: '#8aa6c1', desc: '6 workers. Pays rent every Monday.' },
+  exec:    { cat: 'office', name: 'Exec Suite', icon: '🏛️', w: 10, cost: 110000, star: 3, cap: 8, rent: 16000, demand: 0.7, picky: 5, col: '#5f7d9c', desc: '8 workers. Big rent, but harder to please.' },
+  hq:      { cat: 'office', name: 'Corporate HQ', icon: '🏢', w: 16, cost: 300000, star: 4, cap: 14, rent: 36000, demand: 0.5, picky: 8, minF: 20, col: '#3f5a78', desc: 'Floor 20+. 14 workers. Huge rent, very demanding.' },
+  studio:  { cat: 'condo', name: 'Studio', icon: '🛋️', w: 5, cost: 40000, star: 1, cap: 1, sale: 65000, col: '#d9bd98', desc: '1 resident. Small and quick to sell.' },
+  condo:   { cat: 'condo', name: 'Condo', icon: '🏠', w: 8, cost: 80000, star: 1, cap: 3, sale: 140000, col: '#cfa77d', desc: '3 residents. Sells once when someone moves in.' },
+  loft:    { cat: 'condo', name: 'Loft', icon: '🪴', w: 10, cost: 120000, star: 2, cap: 4, sale: 230000, demand: 0.8, col: '#b98e6a', desc: '4 residents. Roomy and stylish.' },
+  penthouse: { cat: 'condo', name: 'Penthouse', icon: '👑', w: 14, cost: 260000, star: 4, cap: 4, sale: 650000, demand: 0.4, picky: 8, minF: 30, col: '#e2c48a', desc: 'Floor 30+. 4 residents. A fortune, for the fussiest buyers.' },
   cafe:    { name: 'Café', icon: '☕', w: 12, cost: 120000, star: 1, price: 25, upkeep: 1000, col: '#e2905a', desc: 'Lunch spot for workers, plus walk-ins. Paid per customer.' },
-  hotel:   { name: 'Hotel Room', icon: '🛏️', w: 4, cost: 20000, star: 2, cap: 2, night: 1500, upkeep: 100, col: '#a38bcb', desc: 'Guests book each evening and pay by the night.' },
+  hotel:   { cat: 'hotel', name: 'Hotel Room', icon: '🛏️', w: 4, cost: 20000, star: 2, cap: 2, night: 1500, upkeep: 100, col: '#a38bcb', desc: '2 guests book each evening and pay by the night.' },
+  twin:    { cat: 'hotel', name: 'Family Room', icon: '🧳', w: 6, cost: 35000, star: 2, cap: 4, night: 2400, upkeep: 150, col: '#8f78bd', desc: '4 guests a night. Busier, so they lean on elevators more.' },
+  suite:   { cat: 'hotel', name: 'Hotel Suite', icon: '🥂', w: 10, cost: 90000, star: 3, cap: 2, night: 5000, upkeep: 400, demand: 0.7, picky: 5, col: '#7d5fae', desc: '2 guests paying top dollar for a smooth stay.' },
   shop:    { name: 'Boutique', icon: '🛍️', w: 6, cost: 90000, star: 2, price: 40, upkeep: 300, col: '#52b7aa', desc: 'Draws shoppers 10am–8pm. Paid per customer.' },
   parking: { name: 'Parking', icon: '🚗', w: 8, cost: 30000, star: 3, price: 10, col: '#7d838c', desc: 'Basement only. Some visitors drive in and pay to park.' },
   cinema:  { name: 'Cinema', icon: '🎬', w: 16, cost: 600000, star: 3, price: 18, upkeep: 2500, col: '#b8414a', desc: 'Shows at 2pm, 5pm and 8pm. Paid per ticket.' },
@@ -27,6 +35,9 @@ const SHAFTS = {
   express: { name: 'Express Elevator', icon: '⚡', base: 400000, perFloor: 10000, car: 150000, upkeep: 600, cap: 30, speed: 5, span: 99, star: 2 },
 };
 const STAIR_COST = 5000;
+const catOf = t => (TYPES[t] && TYPES[t].cat) || t;
+const isCat = (u, c) => catOf(u.type) === c;
+const countCat = c => Object.values(G.objs).filter(o => catOf(o.type) === c).length;
 // price levels: 0 High, 1 Medium, 2 Low
 const TIERS = ['High', 'Medium', 'Low'];
 const PRICE_MULT = [1.3, 1, 0.7];   // what they pay
@@ -36,9 +47,9 @@ const basePrice = t => { const T = TYPES[t]; return T.rent || T.sale || T.night 
 const priced = t => !!(TYPES[t] && basePrice(t));
 function tierPrice(t, tier) { const b = basePrice(t) * PRICE_MULT[tier]; return b >= 1000 ? Math.round(b / 100) * 100 : Math.round(b); }
 const priceOf = u => tierPrice(u.type, u.tier || 0);
-const priceUnit = t => t === 'office' ? '/week' : t === 'condo' ? ' sale' : t === 'hotel' ? '/night' : t === 'parking' ? '/car' : t === 'cinema' ? '/ticket' : '/visit';
+const priceUnit = t => (t = catOf(t)) === 'office' ? '/week' : t === 'condo' ? ' sale' : t === 'hotel' ? '/night' : t === 'parking' ? '/car' : t === 'cinema' ? '/ticket' : '/visit';
 const defTier = t => (G.defTier && G.defTier[t]) || 0;
-function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u), 0, 100); }
+function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u) - (TYPES[u.type].picky || 0), 0, 100); }
 const TOOLS = [
   { id: 'look', icon: '👆', name: 'Look', cost: 'tap / pan' },
   { id: 'floor', icon: '▭', name: 'Floor', cost: '$500/cell', star: 1 },
@@ -46,13 +57,16 @@ const TOOLS = [
   { id: 'stairs', icon: '🪜', name: 'Stairs', cost: '$5k', star: 1 },
   { id: 'elev', icon: '🛗', name: 'Elevator', cost: '$150k+', star: 1, sep: true },
   { id: 'express', icon: '⚡', name: 'Express', cost: '$400k+', star: 2 },
-  { id: 'office', sep: true }, { id: 'condo' }, { id: 'cafe' }, { id: 'hotel' }, { id: 'shop' },
+  { id: 'startup', sep: true }, { id: 'office' }, { id: 'exec' }, { id: 'hq' },
+  { id: 'studio', sep: true }, { id: 'condo' }, { id: 'loft' }, { id: 'penthouse' },
+  { id: 'hotel', sep: true }, { id: 'twin' }, { id: 'suite' },
+  { id: 'cafe', sep: true }, { id: 'shop' },
   { id: 'parking' }, { id: 'cinema' }, { id: 'garden' },
   { id: 'demolish', icon: '💥', name: 'Demolish', cost: 'free', sep: true },
 ];
 const STAR_REQS = {
   2: [['Population 250', g => g.pop >= 250]],
-  3: [['Population 1,000', g => g.pop >= 1000], ['A hotel room', g => count('hotel') > 0], ['A boutique', g => count('shop') > 0], ['A café', g => count('cafe') > 0]],
+  3: [['Population 1,000', g => g.pop >= 1000], ['A hotel room', g => countCat('hotel') > 0], ['A boutique', g => count('shop') > 0], ['A café', g => count('cafe') > 0]],
   4: [['Population 2,500', g => g.pop >= 2500], ['A cinema', g => count('cinema') > 0], ['2 parking garages', g => count('parking') >= 2]],
   5: [['Population 5,000', g => g.pop >= 5000], ['A Sky Garden', g => count('garden') > 0], ['Express elevator', g => countShaft('express') > 0]],
 };
@@ -258,7 +272,7 @@ function arrive(p) {
     p.st = IN; p.at = u.id; u.inside++;
     const T = TYPES[u.type];
     if (T.price && p.home !== u.id) earn(priceOf(u), u, Math.random() < 0.3);
-    if (u.type === 'hotel' && p.home === u.id && !u.paid) { u.paid = true; earn(priceOf(u), u, true); }
+    if (isCat(u, 'hotel') && p.home === u.id && !u.paid) { u.paid = true; earn(priceOf(u), u, true); }
     if (p.kind === 'visitor') { p.evU = u.id; sched(G.tick + randInt(p.stay[0], p.stay[1]), p, 0); }
     recordTrip(p);
   } else { recordTrip(p); finishOut(p); }
@@ -415,12 +429,12 @@ function newDay() {
   // weekly rent
   if (wd === 0) {
     let rent = 0;
-    for (const o of objsOf('office')) if (o.occ) { const r = priceOf(o); rent += r; o.earned = (o.earned || 0) + r; }
+    for (const o of Object.values(G.objs)) if (isCat(o, 'office') && o.occ) { const r = priceOf(o); rent += r; o.earned = (o.earned || 0) + r; }
     if (rent) { G.money += rent; G.ledger.inc += rent; toast('Weekly office rent collected: ' + fmt(rent)); }
   }
   // tenant reviews
   for (const o of Object.values(G.objs)) {
-    if ((o.type !== 'office' && o.type !== 'condo') || !o.occ) continue;
+    if ((!isCat(o, 'office') && !isCat(o, 'condo')) || !o.occ) continue;
     const score = rating(o);
     if (score < 35) { o.strikes++; if (o.strikes >= 3) vacate(o, 'the commute got to be too much'); }
     else o.strikes = 0;
@@ -430,7 +444,7 @@ function newDay() {
   save();
 }
 function noisePenalty(u) {
-  if (u.type !== 'condo') return 0;
+  if (!isCat(u, 'condo')) return 0;
   for (const dx of [-1, u.w]) { const c = cell(u.f, u.x + dx); const o = c > 0 && G.objs[c];
     if (o && (o.type === 'cafe' || o.type === 'cinema' || o.type === 'shop')) return 15; }
   return 0;
@@ -443,7 +457,7 @@ function vacate(u, why) {
 }
 function moveIn(u) {
   const T = TYPES[u.type]; u.occ = true; u.ev = 72; u.strikes = 0;
-  const kind = u.type === 'office' ? 'worker' : 'resident';
+  const kind = isCat(u, 'office') ? 'worker' : 'resident';
   const h = (G.tick % TPD) / TPH, wd = dow();
   for (let i = 0; i < T.cap; i++) {
     const p = makePerson(kind, u.id); u.people.push(p);
@@ -451,7 +465,7 @@ function moveIn(u) {
       if (wd < 5 && h < 15) { sched(G.tick + randInt(30, 300), p, u.id); sched(dayStart() + Math.round(rand(17, 18.8) * TPH), p, 0); }
     } else sched(G.tick + randInt(30, 500), p, u.id);
   }
-  if (u.type === 'condo') { const pr = priceOf(u); u.soldFor = pr; earn(pr, u, true); toast(`Condo on ${flName(u.f)} sold for ${fmt(pr)}`); }
+  if (isCat(u, 'condo')) { const pr = priceOf(u); u.soldFor = pr; earn(pr, u, true); toast(`${T.name} on ${flName(u.f)} sold for ${fmt(pr)}`); }
 }
 function hourly(h) {
   const wd = dow();
@@ -459,22 +473,22 @@ function hourly(h) {
   if (h >= 6 && h <= 22) {
     const sf = 1 + 0.25 * (G.stars - 1);
     for (const u of Object.values(G.objs)) {
-      if ((u.type !== 'office' && u.type !== 'condo') || u.occ) continue;
+      if ((!isCat(u, 'office') && !isCat(u, 'condo')) || u.occ) continue;
       if (!accessible(u)) { u.noAccess = G.tick; continue; }
-      const pr = (u.type === 'office' ? 0.12 : 0.08) * sf * (rating(u) / 70) * DEMAND[u.tier];
+      const pr = (isCat(u, 'office') ? 0.12 : 0.08) * sf * (rating(u) / 70) * DEMAND[u.tier] * (TYPES[u.type].demand || 1);
       if (Math.random() < pr) moveIn(u);
     }
   }
   // hotel bookings
   if (h === 16) {
     const cafes = objsOf('cafe');
-    for (const u of objsOf('hotel')) {
+    for (const u of Object.values(G.objs).filter(o => isCat(o, 'hotel'))) {
       if (u.occ) continue;
       if (!accessible(u)) { u.noAccess = G.tick; continue; }
-      const pr = clamp((0.3 + 0.1 * G.stars + (rating(u) - 60) / 150) * DEMAND[u.tier], 0.05, 0.95);
+      const pr = clamp((0.3 + 0.1 * G.stars + (rating(u) - 60) / 150) * DEMAND[u.tier] * (TYPES[u.type].demand || 1), 0.05, 0.95);
       if (Math.random() >= pr) continue;
       u.occ = true; u.paid = false; u.people = [];
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < TYPES[u.type].cap; i++) {
         const p = makePerson('guest', u.id); u.people.push(p);
         const tin = G.tick + randInt(30, 5 * TPH); sched(tin, p, u.id);
         if (cafes.length && Math.random() < 0.4) { const tc = Math.max(tin + 200, dayStart() + 19 * TPH); sched(tc, p, pick(cafes).id); sched(tc + randInt(200, 330), p, u.id); }
@@ -549,7 +563,8 @@ function checkUnit(type, f, x) {
   const T = TYPES[type]; const w = T.w;
   if (G.stars < T.star) return { ok: false, why: `Needs ${T.star}★` };
   if (type === 'parking' && f >= 0) return { ok: false, why: 'Parking goes in the basement' };
-  if ((type === 'office' || type === 'condo' || type === 'hotel') && f < 1) return { ok: false, why: 'Build this on floor 1 or higher' };
+  if (['office', 'condo', 'hotel'].includes(catOf(type)) && f < 1) return { ok: false, why: 'Build this on floor 1 or higher' };
+  if (T.minF && f < T.minF) return { ok: false, why: `${T.name} needs floor ${T.minF}+` };
   if (type === 'garden' && f < 50) return { ok: false, why: 'Sky Garden needs floor 50+' };
   if (f < MINF || f > MAXF || x < 0 || x + w > COLS) return { ok: false, why: 'Out of bounds' };
   let slabs = 0;
@@ -707,15 +722,15 @@ function load() {
   const d0 = dayStart(), wd = dow();
   for (const u of Object.values(G.objs)) {
     if (!u.occ) continue;
-    if (u.type === 'office' || u.type === 'condo') {
+    if (isCat(u, 'office') || isCat(u, 'condo')) {
       for (let i = 0; i < TYPES[u.type].cap; i++) {
-        const p = makePerson(u.type === 'office' ? 'worker' : 'resident', u.id); u.people.push(p);
+        const p = makePerson(isCat(u, 'office') ? 'worker' : 'resident', u.id); u.people.push(p);
         if (p.kind === 'resident') setIn(p, u.id);
         scheduleOrApply(p, planPerson(p, d0, wd), true);
       }
-    } else if (u.type === 'hotel') {
+    } else if (isCat(u, 'hotel')) {
       const h = (G.tick % TPD) / TPH;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < TYPES[u.type].cap; i++) {
         const p = makePerson('guest', u.id); u.people.push(p); setIn(p, u.id);
         const co = (h < 10 ? d0 : d0 + TPD) + Math.round(rand(Math.max(7, h + 0.2), 10.5) * TPH);
         hpush({ t: co, p, to: 0, checkout: true });
@@ -827,17 +842,19 @@ function showPanel() {
   } else {
     const T = TYPES[o.type];
     h += `<h3>${T.icon} ${T.name}</h3><div class="sub">${flName(o.f)} · ${T.desc}</div>`;
-    if (o.type === 'office') h += `<div class="row"><span>Status</span><b class="${o.occ ? 'good' : ''}">${o.occ ? 'Leased · 6 workers' : 'For lease'}</b></div>`;
-    if (o.type === 'condo') h += `<div class="row"><span>Status</span><b class="${o.occ ? 'good' : ''}">${o.occ ? 'Sold · 3 residents' : 'For sale'}</b></div>`;
-    if (o.type === 'hotel') h += `<div class="row"><span>Tonight</span><b class="${o.occ ? 'good' : ''}">${o.occ ? 'Booked' : 'Vacant'}</b></div>`;
+    const nP = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    if (isCat(o, 'office')) h += `<div class="row"><span>Status</span><b class="${o.occ ? 'good' : ''}">${o.occ ? 'Leased · ' + nP(T.cap, 'worker') : 'For lease'}</b></div>`;
+    if (isCat(o, 'condo')) h += `<div class="row"><span>Status</span><b class="${o.occ ? 'good' : ''}">${o.occ ? 'Sold · ' + nP(T.cap, 'resident') : 'For sale'}</b></div>`;
+    if (T.picky) h += `<div class="sub" style="margin:2px 0 6px">Premium tenants: their rating runs ${T.picky} points lower.</div>`;
+    if (isCat(o, 'hotel')) h += `<div class="row"><span>Tonight</span><b class="${o.occ ? 'good' : ''}">${o.occ ? 'Booked' : 'Vacant'}</b></div>`;
     if (o.type !== 'lobby') {
       h += `<div class="row"><span>Inside now</span><b>${o.inside}</b></div><div class="row"><span>Earned so far</span><b>${fmt(o.earned || 0)}</b></div>`;
       if (priced(o.type)) {
-        const locked = o.type === 'condo' && o.occ;
+        const locked = isCat(o, 'condo') && o.occ;
         h += `<div class="row"><span>Price</span><b>${locked ? 'Sold for ' + fmt(o.soldFor || priceOf(o)) : fmt(priceOf(o)) + priceUnit(o.type)}</b></div>`;
         if (locked) h += `<div class="sub" style="margin:4px 0">Price is locked until the owners move out and it's resold.</div>`;
         else h += `<div class="seg small">${priceButtons(o.type, o.tier, 'data-p')}</div>`;
-        if (o.type === 'office' && o.occ) h += `<div class="sub" style="margin:4px 0">Rent changes apply from next Monday. Tenants judge the new rent right away.</div>`;
+        if (isCat(o, 'office') && o.occ) h += `<div class="sub" style="margin:4px 0">Rent changes apply from next Monday. Tenants judge the new rent right away.</div>`;
       }
       h += ratingBar(rating(o));
       if (o.strikes) h += `<div class="warn">Unhappy for ${o.strikes} day${o.strikes > 1 ? 's' : ''}. After 3 days in a row they move out. Shorten their elevator waits.</div>`;
@@ -873,11 +890,12 @@ function showGoals() {
   if (STAR_REQS[next]) {
     h += `<h4>To reach ${next}★</h4>` + STAR_REQS[next].map(([l, f]) => `<div class="req"><span class="${f(G) ? 'ok' : 'no'}">${f(G) ? '✔' : '✘'}</span>${l}</div>`).join('');
   } else h += `<p>You built a 5-star landmark. Keep growing it as tall as you like.</p>`;
-  const occ = t => objsOf(t).filter(o => o.occ).length;
+  const catObjs = c => Object.values(G.objs).filter(o => isCat(o, c));
+  const occ = c => catObjs(c).filter(o => o.occ).length;
   h += `<h4>Tower</h4><table><tr><td>Population</td><td>${G.pop.toLocaleString()}</td></tr>
-    <tr><td>Offices leased</td><td>${occ('office')} / ${count('office')}</td></tr>
-    <tr><td>Condos sold</td><td>${occ('condo')} / ${count('condo')}</td></tr>
-    <tr><td>Hotel rooms booked</td><td>${occ('hotel')} / ${count('hotel')}</td></tr>
+    <tr><td>Offices leased</td><td>${occ('office')} / ${countCat('office')}</td></tr>
+    <tr><td>Homes sold</td><td>${occ('condo')} / ${countCat('condo')}</td></tr>
+    <tr><td>Hotel rooms booked</td><td>${occ('hotel')} / ${countCat('hotel')}</td></tr>
     <tr><td>Elevator cars</td><td>${shafts().reduce((a, s) => a + s.cars.length, 0)}</td></tr></table>`;
   h += `<h4>Money</h4><table><tr><th>Day</th><th>Income</th><th>Spending</th><th>Net</th></tr>
     <tr><td>Today so far</td><td>${fmt(G.ledger.inc)}</td><td>${fmt(G.ledger.exp)}</td><td>${fmt(G.ledger.inc - G.ledger.exp)}</td></tr>` +
@@ -895,6 +913,7 @@ function showHelp() {
   <li><b>Floors:</b> pick ▭ Floor and drag along a level. Every floor needs something underneath it. Offices and other rooms lay their own floor, so you can place them directly.</li>
   <li><b>Getting around:</b> people walk across a floor, take 🪜 stairs for a floor or two, and ride elevators for anything more. Drag 🛗 up or down to build a shaft, then tap it with 👆 Look to add cars.</li>
   <li><b>Money:</b> offices pay rent every Monday, condos sell once, hotel rooms earn nightly, and shops, cafés and cinemas earn per visitor. Elevators and shops cost upkeep each day.</li>
+  <li><b>Room types:</b> offices, homes and hotel rooms come in several sizes. Bigger, fancier ones unlock as you earn stars. They pay far more but fill more slowly and their tenants are harder to please. Corporate HQs need floor 20+ and Penthouses floor 30+.</li>
   <li><b>Prices:</b> every room that earns money has High, Medium and Low prices. New rooms start at your default price (High unless you change it in the bar above the tools while building). Tap a room with 👆 to change its price. Higher prices earn more per tenant or customer, but fewer people sign up and they get unhappy sooner. Lower prices fill up fast and keep people forgiving.</li>
   <li><b>Ratings:</b> long elevator waits make tenants unhappy. Waiting people turn pink, then red. Tap 🌡️ to color every room by rating. Offices and condos that stay unhappy for 3 days move out.</li>
   <li><b>Stars:</b> grow your population and add amenities to earn stars and unlock new rooms. Tap 📊 to see what the next star needs.</li>
@@ -1129,13 +1148,59 @@ function drawUnit(u, night, z) {
       for (let i = 0; i < u.w; i++) { ctx.fillStyle = glass(u.inside > 0); ctx.fillRect(x0 + i * CW + 2, y0 + 5, CW - 4, 12); }
       if (u.inside > 0) { ctx.fillStyle = '#4c5b6e'; for (let i = 0; i < u.w; i += 2) ctx.fillRect(x0 + i * CW + 4, y0 + h - 7, 8, 5); }
       break;
+    case 'startup':
+      ctx.fillStyle = glass(u.inside > 0); ctx.fillRect(x0 + 3, y0 + 5, w - 6, 10);
+      ctx.fillStyle = '#f2c14e'; ctx.fillRect(x0 + 3, y0 + 3, w - 6, 2);
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = ['#e05d5d', '#5d9be0', '#f2c14e'][i]; ctx.beginPath(); ctx.arc(x0 + 8 + i * 12, y0 + h - 4, 4, Math.PI, 0); ctx.fill(); }
+      break;
+    case 'exec':
+      ctx.fillStyle = lit ? (u.inside > 0 ? '#f7dc8a' : '#151b2b') : '#5a7fa8'; ctx.fillRect(x0 + 3, y0 + 4, w - 6, h - 6);
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; for (let i = 1; i < u.w; i += 2) ctx.fillRect(x0 + i * CW, y0 + 4, 1, h - 6);
+      ctx.fillStyle = '#c9a54a'; ctx.fillRect(x0, y0, w, 3); ctx.fillRect(x0, y0 + h - 2, w, 2);
+      if (u.inside > 0) { ctx.fillStyle = '#3b2a1a'; ctx.fillRect(x0 + w / 2 - 12, y0 + h - 8, 24, 5); }
+      break;
+    case 'hq':
+      ctx.fillStyle = lit ? (u.inside > 0 ? '#ffe7a0' : '#121827') : '#4d7099'; ctx.fillRect(x0 + 3, y0 + 7, w - 6, h - 9);
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; for (let i = 1; i < u.w; i++) ctx.fillRect(x0 + i * CW, y0 + 7, 1, h - 9);
+      ctx.fillStyle = '#22c1a4'; ctx.fillRect(x0, y0, w, 6);
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('HQ', x0 + w / 2, y0 + 5);
+      break;
     case 'condo':
       ctx.fillStyle = '#7a5533'; ctx.fillRect(x0 + 4, y0 + 8, 7, h - 8);
       for (let i = 0; i < 3; i++) { ctx.fillStyle = glass(u.inside > 0 && (lit || night > 0.1)); ctx.fillRect(x0 + 18 + i * 20, y0 + 7, 13, 11); ctx.fillStyle = '#e8dcc7'; ctx.fillRect(x0 + 18 + i * 20, y0 + 18, 13, 2); }
       break;
+    case 'studio':
+      ctx.fillStyle = '#7a5533'; ctx.fillRect(x0 + 3, y0 + 9, 6, h - 9);
+      ctx.fillStyle = glass(u.inside > 0 && (lit || night > 0.1)); ctx.fillRect(x0 + 14, y0 + 7, 30, 10);
+      ctx.fillStyle = '#9b5d5d'; ctx.fillRect(x0 + 16, y0 + h - 6, 14, 4);
+      break;
+    case 'loft':
+      ctx.fillStyle = '#7a4a2c'; ctx.fillRect(x0, y0, w, 3);
+      ctx.fillStyle = glass(u.inside > 0 && (lit || night > 0.1)); ctx.fillRect(x0 + 6, y0 + 5, w - 30, 16);
+      ctx.fillStyle = '#3a2a20'; for (let i = 0; i < 6; i++) ctx.fillRect(x0 + 6 + i * (w - 30) / 6, y0 + 5, 1, 16); ctx.fillRect(x0 + 6, y0 + 13, w - 30, 1);
+      ctx.fillStyle = '#3c7d43'; ctx.beginPath(); ctx.arc(x0 + w - 14, y0 + h - 9, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x0 + w - 17, y0 + h - 5, 6, 5);
+      break;
+    case 'penthouse':
+      ctx.fillStyle = '#b8892f'; ctx.fillRect(x0, y0, w, 3);
+      ctx.fillStyle = glass(u.inside > 0 && (lit || night > 0.1)); ctx.fillRect(x0 + 4, y0 + 5, w - 8, 14);
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; for (let i = 1; i < u.w; i += 2) ctx.fillRect(x0 + i * CW, y0 + 5, 1, 14);
+      ctx.fillStyle = '#4fc3e8'; ctx.fillRect(x0 + 8, y0 + h - 5, 40, 4);
+      ctx.fillStyle = '#f4ead2'; ctx.fillRect(x0 + w - 40, y0 + h - 7, 28, 5);
+      break;
     case 'hotel':
       ctx.fillStyle = glass(u.inside > 0); ctx.fillRect(x0 + 4, y0 + 6, 12, 10);
       ctx.fillStyle = '#f4f0ff'; ctx.fillRect(x0 + 19, y0 + h - 9, 16, 7); ctx.fillStyle = '#6d4fa8'; ctx.fillRect(x0 + 19, y0 + h - 6, 16, 4);
+      break;
+    case 'twin':
+      ctx.fillStyle = glass(u.inside > 0); ctx.fillRect(x0 + 4, y0 + 6, 14, 10);
+      for (let i = 0; i < 2; i++) { ctx.fillStyle = '#f4f0ff'; ctx.fillRect(x0 + 22 + i * 18, y0 + h - 9, 14, 7); ctx.fillStyle = '#4f7dbf'; ctx.fillRect(x0 + 22 + i * 18, y0 + h - 6, 14, 4); }
+      break;
+    case 'suite':
+      ctx.fillStyle = '#d9b74a'; ctx.fillRect(x0, y0, w, 2);
+      ctx.fillStyle = glass(u.inside > 0); ctx.fillRect(x0 + 5, y0 + 5, 26, 12);
+      ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(x0 + w / 2 + 10, y0 + 6, 2.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f4f0ff'; ctx.fillRect(x0 + w - 34, y0 + h - 10, 26, 8); ctx.fillStyle = '#8b2f4f'; ctx.fillRect(x0 + w - 34, y0 + h - 6, 26, 4);
+      ctx.fillStyle = '#5e3f7a'; ctx.fillRect(x0 + 36, y0 + h - 7, 16, 5);
       break;
     case 'cafe':
       for (let i = 0; i < u.w; i++) { ctx.fillStyle = i % 2 ? '#fff4e6' : '#c8452e'; ctx.fillRect(x0 + i * CW, y0, CW, 5); }
@@ -1166,7 +1231,7 @@ function drawUnit(u, night, z) {
       break;
   }
   if (!occupied) { ctx.fillStyle = 'rgba(30,30,40,.45)'; ctx.fillRect(x0, y0, w, h); }
-  if (u.type === 'hotel' && !u.occ) { ctx.fillStyle = 'rgba(30,30,40,.25)'; ctx.fillRect(x0, y0, w, h); }
+  if (isCat(u, 'hotel') && !u.occ) { ctx.fillStyle = 'rgba(30,30,40,.25)'; ctx.fillRect(x0, y0, w, h); }
   ctx.fillStyle = '#5d636d'; ctx.fillRect(x0, y0 + h, w, 3);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
   if (lit && occupied && u.type !== 'parking' && u.type !== 'lobby') { ctx.fillStyle = 'rgba(255,220,120,.06)'; ctx.fillRect(x0, y0, w, h); }
@@ -1174,9 +1239,9 @@ function drawUnit(u, night, z) {
     const ev = rating(u); ctx.fillStyle = ev >= 70 ? 'rgba(60,130,255,.55)' : ev >= 40 ? 'rgba(255,210,60,.6)' : 'rgba(255,50,50,.65)';
     ctx.fillRect(x0, y0, w, h);
   }
-  if (z >= 1.3 && !occupied && T.cap && u.type !== 'hotel') {
+  if (z >= 1.3 && !occupied && T.cap && !isCat(u, 'hotel')) {
     ctx.fillStyle = '#fff'; ctx.font = `700 ${7}px -apple-system, sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText(u.type === 'condo' ? 'FOR SALE' : 'FOR LEASE', x0 + w / 2, y0 + h / 2 + 3);
+    ctx.fillText(isCat(u, 'condo') ? 'FOR SALE' : 'FOR LEASE', x0 + w / 2, y0 + h / 2 + 3);
   }
   if (u.noAccess && G.tick - u.noAccess < TPH * 3) {
     ctx.fillStyle = '#ff4040'; ctx.beginPath(); ctx.arc(x0 + w - 7, y0 + 7, 5, 0, 7); ctx.fill();
