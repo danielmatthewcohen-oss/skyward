@@ -18,6 +18,11 @@ To publish changes, commit and `git push`; GitHub Pages updates within a minute 
 - **Build tools:** tap to place a room, or drag to lay floors, lobbies and elevator shafts. Use two fingers to move around while building.
 - **Computer:** scroll to zoom, right-drag to pan, space to pause, Esc to cancel a tool.
 
+## Autopilot and people
+
+- **🤖 Autopilot:** the computer builds and runs the tower. It lays a full-width lobby, then adds floors whenever fewer than 20% of offices and homes are empty. Each floor gets two wings (offices, homes or hotel rooms, using the fanciest types unlocked) around an elevator core. Past floor 29 it adds an express elevator and local elevators that start at sky lobbies on floors 30 and 60. It adds elevator cars when queues grow, builds the café, shops, cinema, parking and Sky Garden that each star needs, and reviews prices daily (cheaper for empty or unhappy rooms, pricier for very happy ones). It keeps $250k in reserve. You can still build yourself; tap 🤖 again to take over.
+- **Names:** everyone has a name. Tap a person to see where they live or work, what they're doing and their mood. Tap a room to list its workers, residents or guests, then tap a name to find that person. Tenants keep their names across saves.
+
 ## How it works
 
 - One tick is 10 game seconds. At normal speed a day lasts about 3 minutes, and about 12 seconds at the fastest speed.

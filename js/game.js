@@ -192,7 +192,11 @@ function pickTransport(p, leg) {
 }
 
 // ---------- people ----------
-function makePerson(kind, home) { const p = { kind, home, st: OUT, at: 0, f: 0, x: 0, dead: false }; people.push(p); return p; }
+const FIRST = ["Ava", "Liam", "Noah", "Mia", "Zoe", "Omar", "Priya", "Mateo", "Sofia", "Kenji", "Amara", "Lucas", "Nora", "Diego", "Hana", "Theo", "Leila", "Malik", "Ines", "Jonah", "Chloe", "Ravi", "Ezra", "Yuki", "Camila", "Felix", "Aisha", "Hugo", "Freya", "Arjun", "Lena", "Tariq", "Maya", "Oscar", "Nadia", "Kai", "Elena", "Samir", "Iris", "Jamal", "Clara", "Wei", "Rosa", "Dmitri", "Grace", "Tomas", "Anika", "Jasper", "Lucia", "Kofi", "Ruth", "Andre", "Mei", "Elias", "Zara", "Pablo", "Ingrid", "Musa", "Talia", "Rohan", "Esme", "Bilal", "June", "Marco", "Asha", "Leo", "Celine", "Idris", "Nina", "Ben", "Farah", "Hiro", "Olive", "Sami", "Vera", "Emeka", "Lila", "Ivan", "Dara", "Nico", "Selin", "Abe", "Kira", "Jude", "Paloma", "Rafi", "Tess", "Ade", "Willa", "Cyrus", "Mira", "Gus", "Noor", "Quinn", "Sage", "Rhea"];
+const LAST = ["Okafor", "Nguyen", "Patel", "Garcia", "Kim", "Rossi", "Silva", "Haddad", "Cohen", "Mensah", "Larsen", "Tanaka", "Novak", "Rivera", "Shah", "Moreau", "Fischer", "Osei", "Lopez", "Ivanova", "Kowalski", "Chen", "Adeyemi", "Bianchi", "Sato", "Dubois", "Mendes", "Khan", "Murphy", "Weber", "Park", "Costa", "Ali", "Jensen", "Romero", "Fujita", "Hughes", "Abara", "Varga", "Lindqvist", "Torres", "Bose", "Duarte", "Nakamura", "Petrov", "Quinn", "Sokolov", "Amari", "Reyes", "Hart", "Brennan", "Castillo", "Yilmaz", "Forde", "Mbeki", "Santos", "Engel", "Ito", "Rahman", "Walsh", "Delgado", "Horvat", "Banerjee", "Kaya", "Ortiz", "Bell", "Vasquez", "Lund", "Asante", "Moretti", "Choi", "Ferreira", "Novotny", "Gupta", "Sow", "Becker", "Ramos", "Akhtar", "Wright", "Lam", "Ochoa", "Barros", "Keller", "Iyer", "Dahl", "Pereira", "Hale", "Morales", "Suzuki", "Kariuki", "Stone", "Haas", "Zhou", "Celik", "Grant", "Owusu", "Leblanc", "Mora", "Abbott", "Sun"];
+const newName = () => pick(FIRST) + ' ' + pick(LAST);
+function roomNames(u, n) { if (!u.names || u.names.length !== n) { u.names = []; for (let i = 0; i < n; i++) u.names.push(newName()); } return u.names; }
+function makePerson(kind, home, name) { const p = { kind, home, name: name || newName(), st: OUT, at: 0, f: 0, x: 0, dead: false }; people.push(p); return p; }
 function setIn(p, id) { leaveSpot(p); const u = G.objs[id]; p.st = IN; p.at = id; p.f = u.f; p.x = u.x + u.w / 2; u.inside++; }
 function setOut(p) { leaveSpot(p); p.st = OUT; p.at = 0; }
 function leaveSpot(p) { if (p.st === IN && p.at) { const u = G.objs[p.at]; if (u) u.inside = Math.max(0, u.inside - 1); } p.at = 0; }
@@ -282,7 +286,7 @@ function finishOut(p) {
   if (p.kind === 'visitor') p.dead = true;
   if (p.kind === 'guest' && p.checkout) {
     p.dead = true; const u = G.objs[p.home];
-    if (u) { u.people = u.people.filter(x => x !== p); if (!u.people.length) { u.occ = false; u.paid = false; } }
+    if (u) { u.people = u.people.filter(x => x !== p); if (u.names) u.names = u.names.filter(n => n !== p.name); if (!u.people.length) { u.occ = false; u.paid = false; u.names = null; } }
   }
 }
 function recordTrip(p, extra = 0) {
@@ -439,6 +443,7 @@ function newDay() {
     if (score < 35) { o.strikes++; if (o.strikes >= 3) vacate(o, 'the commute got to be too much'); }
     else o.strikes = 0;
   }
+  if (G.auto) apPrices();
   for (const p of people) if (!p.dead) scheduleOrApply(p, planPerson(p, d * TPD, wd), false);
   people = people.filter(p => !p.dead);
   save();
@@ -452,15 +457,16 @@ function noisePenalty(u) {
 function accessible(u) { return objsOf('lobby').length > 0 && route(0, u.f) !== null; }
 function vacate(u, why) {
   for (const p of u.people) killPerson(p);
-  u.people = []; u.occ = false; u.strikes = 0; u.ev = 70; u.paid = false; u.soldFor = 0;
+  u.people = []; u.names = null; u.occ = false; u.strikes = 0; u.ev = 70; u.paid = false; u.soldFor = 0;
   toast(`${TYPES[u.type].name} on ${flName(u.f)} moved out: ${why}.`, 'bad');
 }
 function moveIn(u) {
   const T = TYPES[u.type]; u.occ = true; u.ev = 72; u.strikes = 0;
   const kind = isCat(u, 'office') ? 'worker' : 'resident';
   const h = (G.tick % TPD) / TPH, wd = dow();
+  u.names = null; const names = roomNames(u, T.cap);
   for (let i = 0; i < T.cap; i++) {
-    const p = makePerson(kind, u.id); u.people.push(p);
+    const p = makePerson(kind, u.id, names[i]); u.people.push(p);
     if (kind === 'worker') {
       if (wd < 5 && h < 15) { sched(G.tick + randInt(30, 300), p, u.id); sched(dayStart() + Math.round(rand(17, 18.8) * TPH), p, 0); }
     } else sched(G.tick + randInt(30, 500), p, u.id);
@@ -487,9 +493,10 @@ function hourly(h) {
       if (!accessible(u)) { u.noAccess = G.tick; continue; }
       const pr = clamp((0.3 + 0.1 * G.stars + (rating(u) - 60) / 150) * DEMAND[u.tier] * (TYPES[u.type].demand || 1), 0.05, 0.95);
       if (Math.random() >= pr) continue;
-      u.occ = true; u.paid = false; u.people = [];
+      u.occ = true; u.paid = false; u.people = []; u.names = null;
+      const gn = roomNames(u, TYPES[u.type].cap);
       for (let i = 0; i < TYPES[u.type].cap; i++) {
-        const p = makePerson('guest', u.id); u.people.push(p);
+        const p = makePerson('guest', u.id, gn[i]); u.people.push(p);
         const tin = G.tick + randInt(30, 5 * TPH); sched(tin, p, u.id);
         if (cafes.length && Math.random() < 0.4) { const tc = Math.max(tin + 200, dayStart() + 19 * TPH); sched(tc, p, pick(cafes).id); sched(tc + randInt(200, 330), p, u.id); }
         hpush({ t: dayStart() + TPD + Math.round(rand(7, 10.5) * TPH), p, to: 0, checkout: true });
@@ -513,6 +520,7 @@ function hourly(h) {
   people = people.filter(p => !p.dead || active.has(p));
   updatePop();
   checkStars();
+  autopilot(h);
   if (h % 6 === 0) save();
 }
 function updatePop() {
@@ -690,6 +698,141 @@ function extendShaft(s, dir) {
   invalidate();
 }
 
+
+// ---------- autopilot ----------
+// Builds on a fixed plan: wings at 36–54 and 64–83, an elevator core at 55–63
+// (express at 55, local elevators at 58 and 61), local elevators split into
+// 30-floor zones that start at sky lobbies on floors 30 and 60.
+const AP = { L: 36, R: 83, wings: [[36, 54], [64, 83]], ex: 55, loc: [58, 61], reserve: 250000 };
+const zoneBot = f => f < 30 ? 0 : Math.floor(f / 30) * 30;
+function shaftAt(x, f) { const id = cell(f, x); const o = id > 0 && G.objs[id]; return o && SHAFTS[o.type] ? o : null; }
+function towerTop() { for (let f = MAXF; f >= 1; f--) for (let x = AP.L; x <= AP.R; x++) if (cell(f, x)) return f; return 0; }
+const spare = () => G.money - AP.reserve;
+function apLog(msg) { toast('🤖 ' + msg); }
+function unlockedOf(cat, f) {
+  return Object.keys(TYPES).filter(t => TYPES[t].cat === cat && TYPES[t].star <= G.stars && (!TYPES[t].minF || f >= TYPES[t].minF));
+}
+function fillWing(a, b, cat, f, out) {
+  const opts = unlockedOf(cat, f).sort((p, q) => TYPES[q].w - TYPES[p].w);
+  if (!opts.length) return;
+  // mostly the fanciest room that's unlocked, with some variety
+  let x = a;
+  while (x <= b) {
+    const fits = opts.filter(t => x + TYPES[t].w - 1 <= b);
+    if (!fits.length) break;
+    const t = Math.random() < 0.55 ? fits[0] : pick(fits);
+    out.push([t, x]); x += TYPES[t].w;
+  }
+}
+function floorPlan(f) {
+  const out = [], [[la, lb], [ra, rb]] = AP.wings;
+  if (f === 1) { out.push(['cafe', la]); fillWing(la + 12, lb, 'office', f, out); if (G.stars >= 2) for (let i = 0; i < 3; i++) out.push(['shop', ra + i * 6]); return { out, kind: 'shops and a café' }; }
+  let kind = G.stars >= 2 && f % 4 === 2 ? 'hotel' : f % 3 === 0 ? 'condo' : 'office';
+  let right = kind, label = { office: 'offices', condo: 'homes', hotel: 'hotel rooms' }[kind];
+  if (G.stars >= 4 && f >= 50 && !count('garden')) { out.push(['garden', ra]); right = null; label += ' and the Sky Garden'; }
+  else if (G.stars >= 3 && !count('cinema')) { out.push(['cinema', ra]); right = null; label += ' and a cinema'; if (kind === 'condo') kind = 'office'; }
+  fillWing(la, lb, kind, f, out);
+  if (right) fillWing(ra, rb, right, f, out);
+  return { out, kind: label };
+}
+function shaftPlanCost(f) { // what it costs to make sure floor f is served
+  let c = 0; const zb = zoneBot(f);
+  if (zb > 0) { if (G.stars < 2) return Infinity; const ex = shaftAt(AP.ex, 0); c += ex ? SHAFTS.express.perFloor * Math.max(0, f - ex.top) : SHAFTS.express.base + SHAFTS.express.perFloor * (f + 1); }
+  const loc = shaftAt(AP.loc[0], zb);
+  if (loc) c += SHAFTS.elev.perFloor * Math.max(0, f - loc.top) * (shaftAt(AP.loc[1], zb) ? 2 : 1);
+  else if (f > zb) c += SHAFTS.elev.base + SHAFTS.elev.perFloor * (f - zb + 1);
+  return c;
+}
+function ensureShafts(f) {
+  const zb = zoneBot(f);
+  if (zb > 0) { const ex = shaftAt(AP.ex, 0); if (!ex) placeShaft('express', AP.ex, 0, f); else while (ex.top < f) { const t = ex.top; extendShaft(ex, 1); if (ex.top === t) break; } }
+  for (const x of AP.loc) {
+    const sh = shaftAt(x, zb);
+    if (sh) { while (sh.top < f) { const t = sh.top; extendShaft(sh, 1); if (sh.top === t) break; } }
+    else if (x === AP.loc[0] && f > zb) placeShaft('elev', x, zb, f);
+  }
+}
+function buildFloor(f) {
+  if (f > MAXF) return false;
+  const plan = floorPlan(f);
+  let cost = shaftPlanCost(f), slabs = 0;
+  for (let x = AP.L; x <= AP.R; x++) if (cell(f, x) === 0) slabs++;
+  cost += slabs * SLAB_COST + plan.out.reduce((a, [t]) => a + TYPES[t].cost, 0);
+  if (cost > spare()) return false;
+  placeRange('floor', f, AP.L, AP.R);
+  ensureShafts(f);
+  let n = 0;
+  for (const [t, x] of plan.out) if (checkUnit(t, f, x).ok) { placeUnit(t, f, x); n++; }
+  invalidate();
+  apLog(`Built floor ${f}: ${plan.kind}`);
+  return true;
+}
+function apAmenities() {
+  // shops on floor 1's right wing once boutiques unlock
+  if (G.stars >= 2 && count('shop') < 3 && towerTop() >= 1) {
+    const [ra] = AP.wings[1];
+    for (let i = 0; i < 3; i++) if (count('shop') < 3 && checkUnit('shop', 1, ra + i * 6).ok && spare() > TYPES.shop.cost) { placeUnit('shop', 1, ra + i * 6); apLog('Opened a boutique on 1F'); }
+  }
+  // a basement garage with stairs up to the lobby
+  if (G.stars >= 3 && count('parking') < 2 && spare() > 200000) {
+    placeRange('floor', -1, AP.L, 54);
+    if (!objsOf('stairs').some(st => st.f === -1) && checkStairs(-1, 52).ok) placeStairs(-1, 52);
+    for (const x of [36, 44]) if (count('parking') < 2 && checkUnit('parking', -1, x).ok) { placeUnit('parking', -1, x); apLog('Opened a parking garage on B1'); }
+  }
+}
+function apElevators() {
+  for (const sh of shafts()) {
+    let n = 0, worst = 0;
+    for (const k in sh.q) for (const p of sh.q[k].u.concat(sh.q[k].d)) { n++; worst = Math.max(worst, G.tick - p.qT); }
+    const S = SHAFTS[sh.type];
+    if (!(worst > 45 || n > 6 * sh.cars.length)) continue;
+    if (sh.cars.length < 8) { if (spare() > S.car) { spend(S.car); sh.cars.push(newCar(sh)); apLog(`Added car ${sh.cars.length} to the ${S.name.toLowerCase()} at ${flName(sh.bot)}–${flName(sh.top)}`); } }
+    else if (sh.type === 'elev' && sh.x === AP.loc[0] && !shaftAt(AP.loc[1], sh.bot)) {
+      const r = checkShaft('elev', AP.loc[1], sh.bot, sh.top);
+      if (r.ok && r.cost < spare()) { placeShaft('elev', AP.loc[1], sh.bot, sh.top); apLog(`Added a second elevator for ${flName(sh.bot)}–${flName(sh.top)}`); }
+    }
+  }
+}
+function apPrices() { // once a day
+  let lower = 0, raise = 0;
+  for (const u of Object.values(G.objs)) {
+    const T = TYPES[u.type]; if (!T || !priced(u.type) || u.type === 'parking') continue;
+    if (!u.occ && (T.cat === 'office' || T.cat === 'condo' || T.cat === 'hotel')) {
+      u.vac = (u.vac || 0) + 1;
+      if (u.vac >= 2 && u.tier < 2) { u.tier++; u.vac = 0; lower++; }
+    } else { u.vac = 0;
+      if (T.cat === 'office' && u.strikes && u.tier < 2) { u.tier++; lower++; }
+      else if (T.cat !== 'condo' && rating(u) >= 88 && u.tier > 0) { u.tier--; raise++; }
+      else if (!T.cat && rating(u) < 40 && u.tier < 2) { u.tier++; lower++; }
+    }
+  }
+  if (lower || raise) apLog(`Reviewed prices: ${raise ? raise + ' raised' : ''}${raise && lower ? ', ' : ''}${lower ? lower + ' lowered' : ''}`);
+}
+function autopilot(h) {
+  if (!G.auto) return;
+  // a lobby across the whole footprint
+  for (const [a, b] of [[AP.L, 49], [70, AP.R]]) {
+    if (cell(0, a) !== 0) continue;
+    const r = checkRange('lobby', 0, a, b); if (r.ok && r.cost < spare()) { placeRange('lobby', 0, a, b); apLog('Widened the lobby'); }
+  }
+  apElevators();
+  apAmenities();
+  // grow when most rooms are taken
+  let total = 0, vacant = 0;
+  for (const u of Object.values(G.objs)) if (isCat(u, 'office') || isCat(u, 'condo')) { total++; if (!u.occ) vacant++; }
+  if (h >= 6 && h <= 22 && (total < 8 || vacant / total < 0.2)) {
+    const f = towerTop() + 1;
+    if (zoneBot(f) > 0 && G.stars < 2) return; // needs express elevators (2★) to go past floor 29
+    buildFloor(f);
+  }
+}
+function toggleAuto() {
+  G.auto = !G.auto;
+  toast(G.auto ? '🤖 Autopilot on: the computer is building and running Skyward' : 'Autopilot off: you are in charge', G.auto ? 'big' : '');
+  if (G.auto) { if (!speed) speed = 2; autopilot((G.tick % TPD) / TPH | 0); }
+  updateHud(); save();
+}
+
 // ---------- save / load ----------
 function save() {
   try {
@@ -698,17 +841,17 @@ function save() {
     const objs = Object.values(G.objs).map(o => {
       if (SHAFTS[o.type]) return { id: o.id, type: o.type, x: o.x, w: 3, f: o.bot, bot: o.bot, top: o.top, cars: o.cars.length };
       const r = { id: o.id, type: o.type, f: o.f, x: o.x, w: o.w };
-      if (TYPES[o.type]) { r.occ = o.occ; r.ev = Math.round(o.ev); r.strikes = o.strikes; r.earned = o.earned || 0; r.paid = !!o.paid; r.tier = o.tier; if (o.soldFor) r.soldFor = o.soldFor; }
+      if (TYPES[o.type]) { r.occ = o.occ; r.ev = Math.round(o.ev); r.strikes = o.strikes; r.earned = o.earned || 0; r.paid = !!o.paid; r.tier = o.tier; if (o.soldFor) r.soldFor = o.soldFor; if (o.occ && o.names) r.names = o.names; }
       return r;
     });
-    const data = { v: 1, defTier: G.defTier, money: G.money, tick: G.tick, stars: G.stars, nextId: G.nextId, won: G.won, ledger: G.ledger, log: G.log.slice(0, 40), slabs, objs, speed };
+    const data = { v: 1, auto: !!G.auto, defTier: G.defTier, money: G.money, tick: G.tick, stars: G.stars, nextId: G.nextId, won: G.won, ledger: G.ledger, log: G.log.slice(0, 40), slabs, objs, speed };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (e) { console.warn('save failed', e); }
 }
 function load() {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }
   if (!d || d.v !== 1) return false;
-  G = { v: 1, defTier: d.defTier || {}, money: d.money, tick: d.tick, stars: d.stars, nextId: d.nextId, won: d.won, pop: 0, objs: {}, grid: [], ledger: d.ledger, log: d.log || [] };
+  G = { v: 1, auto: !!d.auto, defTier: d.defTier || {}, money: d.money, tick: d.tick, stars: d.stars, nextId: d.nextId, won: d.won, pop: 0, objs: {}, grid: [], ledger: d.ledger, log: d.log || [] };
   for (let i = 0; i < NF; i++) G.grid.push(new Int32Array(COLS));
   people = []; active = new Set(); heap = []; routeCache.clear();
   for (const [f, x, n] of d.slabs) for (let i = 0; i < n; i++) setCell(f, x + i, -1);
@@ -724,14 +867,15 @@ function load() {
     if (!u.occ) continue;
     if (isCat(u, 'office') || isCat(u, 'condo')) {
       for (let i = 0; i < TYPES[u.type].cap; i++) {
-        const p = makePerson(isCat(u, 'office') ? 'worker' : 'resident', u.id); u.people.push(p);
+        const p = makePerson(isCat(u, 'office') ? 'worker' : 'resident', u.id, roomNames(u, TYPES[u.type].cap)[i]); u.people.push(p);
         if (p.kind === 'resident') setIn(p, u.id);
         scheduleOrApply(p, planPerson(p, d0, wd), true);
       }
     } else if (isCat(u, 'hotel')) {
       const h = (G.tick % TPD) / TPH;
-      for (let i = 0; i < TYPES[u.type].cap; i++) {
-        const p = makePerson('guest', u.id); u.people.push(p); setIn(p, u.id);
+      const gn = u.names && u.names.length ? u.names : roomNames(u, TYPES[u.type].cap);
+      for (let i = 0; i < gn.length; i++) {
+        const p = makePerson('guest', u.id, gn[i]); u.people.push(p); setIn(p, u.id);
         const co = (h < 10 ? d0 : d0 + TPD) + Math.round(rand(Math.max(7, h + 0.2), 10.5) * TPH);
         hpush({ t: co, p, to: 0, checkout: true });
       }
@@ -809,10 +953,70 @@ function updateHud() {
   $('sPop').textContent = '👥 ' + G.pop.toLocaleString();
   for (const b of document.querySelectorAll('#speeds button')) b.classList.toggle('on', +b.dataset.speed === speed);
   $('bView').classList.toggle('on', viewEval);
+  $('bAuto').classList.toggle('on', !!G.auto);
 }
 
+// ---------- people on screen ----------
+let selPerson = null;
+const unitLabel = id => { const o = G.objs[id]; return o ? `${TYPES[o.type] ? TYPES[o.type].name : 'room'} on ${flName(o.f)}` : 'a room that was torn down'; };
+function personPos(p) { // world position of a visible person, or null
+  if (p.dead) return null;
+  if (p.st === WALK) return { x: p.x * CW, y: -p.f * FH - 3 };
+  if (p.st === STAIRS && p.legs) { const leg = p.legs[p.li], t = 1 - p.timer / 4, up = leg.to > leg.from;
+    return { x: p.x * CW - 10 + t * 20, y: -(Math.min(leg.from, leg.to)) * FH - 3 - (up ? t : 1 - t) * FH }; }
+  const s = G.objs[p.sid];
+  if (p.st === WAIT && s && s.q) { const q = s.q[p.f]; if (!q) return null; const i = q.u.concat(q.d).indexOf(p); if (i < 0 || i >= 14) return null; return { x: s.x * CW - 5 - i * 5, y: -p.f * FH - 3 }; }
+  if (p.st === RIDE && s && s.cars) for (const c of s.cars) if (c.pass.includes(p)) return { x: s.x * CW + 1.5 * CW, y: -c.pos * FH - 5 };
+  return null;
+}
+function personAt(sx, sy) {
+  const w = toWorld(sx, sy), r = Math.max(6, 16 / cam.z);
+  let best = null, bd = r;
+  const consider = p => { const pos = personPos(p); if (!pos) return; const d = Math.hypot(pos.x - w.x, pos.y - 6 - w.y); if (d < bd) { bd = d; best = p; } };
+  for (const p of active) consider(p);
+  for (const s of shafts()) { for (const k in s.q) { for (const p of s.q[k].u) consider(p); for (const p of s.q[k].d) consider(p); } }
+  return best;
+}
+function statusOf(p) {
+  if (p.dead) return 'Has left the building';
+  switch (p.st) {
+    case OUT: return 'Out of the building';
+    case IN: return 'At the ' + unitLabel(p.at);
+    case WALK: return 'Walking to ' + (p.dest ? 'the ' + unitLabel(p.dest) : 'the exit');
+    case WAIT: return `Waiting for the elevator on ${flName(p.f)} · ${Math.round((G.tick - p.qT) / 6)} min so far`;
+    case RIDE: return 'Riding the elevator to ' + flName(p.qTo);
+    case STAIRS: return 'Taking the stairs';
+  }
+  return '';
+}
+function moodOf(p) {
+  const waited = p.st === WAIT ? G.tick - p.qT : 0;
+  if (waited > 120) return ['😡', 'Fuming about the wait'];
+  if (waited > 60) return ['😟', 'Getting impatient'];
+  const u = G.objs[p.home] || G.objs[p.dest] || G.objs[p.evU];
+  const r = u && u.ev != null ? rating(u) : 70;
+  return r >= 70 ? ['😊', 'Happy'] : r >= 40 ? ['😐', 'Getting by'] : ['😞', 'Unhappy'];
+}
+const ROLE = { worker: 'Works at the', resident: 'Lives in the', guest: 'Staying in the' };
+function showPerson() {
+  const p = selPerson, P = $('panel');
+  if (!p) return;
+  const [face, mood] = moodOf(p);
+  const role = p.kind === 'visitor' ? 'Visitor' + (p.dest || p.evU ? ' to the ' + unitLabel(p.dest || p.evU) : '') : ROLE[p.kind] + ' ' + unitLabel(p.home);
+  const trip = active.has(p) || p.st === WAIT || p.st === RIDE;
+  let h = `<button class="close" onclick="closePanel()">×</button>
+    <h3>${face} ${p.name}</h3><div class="sub">${role}</div>
+    <div class="row"><span>Now</span><b style="text-align:right;max-width:190px">${statusOf(p)}</b></div>
+    <div class="row"><span>Mood</span><b>${mood}</b></div>`;
+  if (trip) h += `<div class="row"><span>This trip</span><b>${Math.round((G.tick - p.t0) / 6)} min, ${Math.round(((p.waitT || 0) + (p.st === WAIT ? G.tick - p.qT : 0)) / 6)} waiting</b></div>`;
+  if (p.home && G.objs[p.home]) h += `<div class="btns"><button class="btn" data-go="${p.home}">Show their ${isCat(G.objs[p.home], 'office') ? 'workplace' : 'room'}</button></div>`;
+  P.innerHTML = h; P.classList.remove('hidden');
+  P.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { selPerson = null; selected = +b.dataset.go; focusOn(G.objs[selected]); showPanel(); });
+}
+function focusOn(o) { if (!o) return; cam.x = (o.x + o.w / 2) * CW; cam.y = -((o.f != null ? o.f : o.bot) + 0.5) * FH; clampCam(); }
+
 // ---------- panel ----------
-function closePanel() { $('panel').classList.add('hidden'); selected = null; }
+function closePanel() { $('panel').classList.add('hidden'); selected = null; selPerson = null; }
 function ratingBar(ev) {
   const col = ev >= 70 ? '#5aa0ff' : ev >= 40 ? '#ffd24a' : '#ff5a5a';
   const word = ev >= 70 ? 'Happy' : ev >= 40 ? 'Okay' : 'Unhappy';
@@ -860,12 +1064,19 @@ function showPanel() {
       if (o.strikes) h += `<div class="warn">Unhappy for ${o.strikes} day${o.strikes > 1 ? 's' : ''}. After 3 days in a row they move out. Shorten their elevator waits.</div>`;
       const np = noisePenalty(o); if (np) h += `<div class="warn">Noisy neighbor next door (café, shop or cinema) lowers this condo's appeal.</div>`;
       if (o.noAccess && G.tick - o.noAccess < TPH * 3) h += `<div class="warn">No way to get here from the lobby. Connect this floor with an elevator or stairs.</div>`;
+      if (o.people && o.people.length) {
+        const here = o.people.filter(p => p.st === IN && p.at === o.id).length;
+        h += `<div class="sub" style="margin:10px 0 4px">${isCat(o, 'office') ? 'Staff' : isCat(o, 'hotel') ? 'Guests' : 'Residents'} · ${here} here now</div><div class="ppl">` +
+          o.people.map((p, i) => { const st = p.st === IN ? (p.at === o.id ? '🟢' : '📍') : p.st === OUT ? '⚪' : '🚶';
+            return `<button data-pp="${i}">${st} ${p.name}</button>`; }).join('') + `</div>`;
+      }
     } else h += `<p>People arrive and leave through the lobby.</p>`;
     h += `<div class="btns"><button class="btn danger" data-a="del">Demolish</button></div>`;
   }
   P.innerHTML = h; P.classList.remove('hidden');
   P.querySelectorAll('[data-a]').forEach(b => b.onclick = () => panelAction(o, b.dataset.a));
   P.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { o.tier = +b.dataset.p; showPanel(); });
+  P.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { selPerson = o.people[+b.dataset.pp]; selected = null; const pos = personPos(selPerson); if (pos) { cam.x = pos.x; cam.y = pos.y; } showPerson(); });
 }
 function panelAction(o, a) {
   if (a === 'del') { if (o.type === 'lobby' && count('lobby') === 1 && !confirm('Remove your only lobby? Nobody will be able to get in.')) return; demolish(o.id); closePanel(); return; }
@@ -914,6 +1125,8 @@ function showHelp() {
   <li><b>Getting around:</b> people walk across a floor, take 🪜 stairs for a floor or two, and ride elevators for anything more. Drag 🛗 up or down to build a shaft, then tap it with 👆 Look to add cars.</li>
   <li><b>Money:</b> offices pay rent every Monday, condos sell once, hotel rooms earn nightly, and shops, cafés and cinemas earn per visitor. Elevators and shops cost upkeep each day.</li>
   <li><b>Room types:</b> offices, homes and hotel rooms come in several sizes. Bigger, fancier ones unlock as you earn stars. They pay far more but fill more slowly and their tenants are harder to please. Corporate HQs need floor 20+ and Penthouses floor 30+.</li>
+  <li><b>Autopilot:</b> tap 🤖 to let the computer build and run the tower. It adds floors when rooms fill up, adds elevator cars when queues grow, builds amenities to earn stars, and adjusts prices. You can still build yourself, and tap 🤖 again to take over.</li>
+  <li><b>People:</b> everyone has a name. Tap a person to see who they are, where they're headed and how they feel, or tap a room to see who works, lives or stays there.</li>
   <li><b>Prices:</b> every room that earns money has High, Medium and Low prices. New rooms start at your default price (High unless you change it in the bar above the tools while building). Tap a room with 👆 to change its price. Higher prices earn more per tenant or customer, but fewer people sign up and they get unhappy sooner. Lower prices fill up fast and keep people forgiving.</li>
   <li><b>Ratings:</b> long elevator waits make tenants unhappy. Waiting people turn pink, then red. Tap 🌡️ to color every room by rating. Offices and condos that stay unhappy for 3 days move out.</li>
   <li><b>Stars:</b> grow your population and add amenities to earn stars and unlock new rooms. Tap 📊 to see what the next star needs.</li>
@@ -998,8 +1211,10 @@ window.addEventListener('keydown', e => {
 });
 
 function tapLook(sx, sy) {
+  const p = personAt(sx, sy);
+  if (p) { selected = null; selPerson = p; showPerson(); return; }
   const c = toCell(sx, sy); const id = cell(c.f, c.cx);
-  if (id > 0) { selected = id; showPanel(); } else closePanel();
+  if (id > 0) { selPerson = null; selected = id; showPanel(); } else closePanel();
 }
 function hoverGhost(c) { drag = null; const d = { start: c, cur: c }; const saved = drag; drag = d; updateGhost(); drag = saved; }
 function unitX(type, c) { return Math.round(c.wx / CW - TYPES[type].w / 2); }
@@ -1112,6 +1327,10 @@ function render(frac) {
       drawPerson(p.x * CW - 10 + t * 20, -(Math.min(leg.from, leg.to)) * FH - 3 - (up ? t : 1 - t) * FH, p, 0, z); }
   }
   // selection
+  if (selPerson) { const pos = personPos(selPerson);
+    if (pos) { ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(pos.x, pos.y - 6, 9, 0, 7); ctx.stroke();
+      ctx.font = `600 ${12 / z}px -apple-system, sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText(selPerson.name).width + 10 / z;
+      ctx.fillStyle = 'rgba(14,19,32,.85)'; ctx.fillRect(pos.x - tw / 2, pos.y - 34 / z - 14, tw, 18 / z); ctx.fillStyle = '#ffd36b'; ctx.fillText(selPerson.name, pos.x, pos.y - 34 / z - 14 + 13 / z); } }
   if (selected && G.objs[selected]) { const o = G.objs[selected]; ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2 / z;
     if (SHAFTS[o.type]) ctx.strokeRect(o.x * CW, -(o.top + 1) * FH, 3 * CW, (o.top - o.bot + 1) * FH); else ctx.strokeRect(o.x * CW, -(o.f + 1) * FH, o.w * CW, FH); }
   // ghost
@@ -1306,13 +1525,14 @@ function frame(now) {
   if (n >= 60) acc = 0;
   render(speed ? clamp(acc, 0, 1) : 1);
   hudT -= dt;
-  if (hudT <= 0) { updateHud(); if (selected && !$('panel').classList.contains('hidden')) showPanel(); hudT = 0.25; }
+  if (hudT <= 0) { updateHud(); if (!$('panel').classList.contains('hidden')) { if (selPerson) showPerson(); else if (selected) showPanel(); } hudT = 0.25; }
   requestAnimationFrame(frame);
 }
 
 for (const b of document.querySelectorAll('#speeds button')) b.onclick = () => { speed = +b.dataset.speed; updateHud(); };
 $('bView').onclick = () => { viewEval = !viewEval; toast(viewEval ? 'Rating view: blue is happy, yellow okay, red unhappy' : 'Rating view off'); };
 $('bGoals').onclick = showGoals;
+$('bAuto').onclick = toggleAuto;
 $('bHelp').onclick = showHelp;
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 window.addEventListener('pagehide', save);
